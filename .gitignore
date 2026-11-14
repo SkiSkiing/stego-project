@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+work/
+outputs/
+*.mkv
+*.mp4
+.venv/
