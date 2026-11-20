@@ -20,10 +20,10 @@ def capacity_bytes(num_frames, width, height):
 
 
 def unmake_payload_bits(bits):
-    payload = np.unpackbits(bits.tobytes())
+    payload = np.packbits(bits)
     length = int.from_bytes(payload[:HEADER_BYTES], "big")
     data = payload[HEADER_BYTES: HEADER_BYTES + length]
-    return data.decode("utf-8")
+    return str(data, 'utf-8')
 
 
 def _extract_from_image(image):
@@ -37,6 +37,7 @@ def extract_from_image(image_path):
     """Return the hidden message (str) from a PNG image."""
     img = Image.open(image_path)
     bits = _extract_from_image(img)
+    print(bits)
     if len(bits) <= 0:
         raise ValueError("No message found in image")
     return unmake_payload_bits(bits)
