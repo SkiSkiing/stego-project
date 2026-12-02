@@ -5,7 +5,7 @@ from pathlib import Path
 import gradio as gr
 from PIL import Image
 
-from stego import embed, extract, video_io
+from stego import attacks, embed, extract, video_io
 
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".bmp", ".webp"}
 
@@ -48,11 +48,25 @@ def reveal(path):
         raise gr.Error("Upload a file that has a hidden message.")
     try:
         if _is_image(path):
-            return extract.extract_from_image(path)
-        work = Path(tempfile.mkdtemp())
-        video_io.extract_frames(path, work / "frames")
-        return extract.extract_from_frames(work / "frames")
+            msg = extract.extract_from_image(path)
+        else:
+            work = Path(tempfile.mkdtemp())
+            video_io.extract_frames(path, work / "frames")
+            msg = extract.extract_from_frames(work / "frames")
     except ValueError as e:
+        raise gr.Error(str(e))
+    if not msg:
+        raise gr.Error("No hidden message found in this file.")
+    return msg
+
+
+def attack(path, name):
+    if not path:
+        raise gr.Error("Upload a file with a hidden message first.")
+    try:
+        out = attacks.attack_file(path, name, Path(tempfile.mkdtemp()))
+        return str(out), f"Applied the **{name}** attack. Now click 'Reveal attacked file' to see if the message survived."
+    except (ValueError, RuntimeError) as e:
         raise gr.Error(str(e))
 
 
@@ -63,6 +77,10 @@ with gr.Blocks(title="Video and Image Steganography") as demo:
         cap = gr.Markdown("Upload a file to see how much text it can hold.")
         msg = gr.Textbox(label="Secret message", lines=3)
         btn = gr.Button("Hide message")
+        # Settings: placeholders for now, not wired up yet
+        with gr.Row():
+            gr.Button("Show quality", variant="secondary")
+            gr.Button("Make message clear", variant="secondary")
         f_out = gr.File(label="Result")
         status = gr.Markdown()
         f_in.change(capacity_info, f_in, cap)
@@ -72,6 +90,20 @@ with gr.Blocks(title="Video and Image Steganography") as demo:
         btn2 = gr.Button("Reveal message")
         out_msg = gr.Textbox(label="Recovered message")
         btn2.click(reveal, f2, out_msg)
+
+        gr.Markdown("### Attack (robustness test)")
+        gr.Markdown("Damages a copy of the file above, then try to reveal it again.")
+        with gr.Row():
+            a_jpeg = gr.Button("JPEG compress")
+            a_resize = gr.Button("Resize")
+            a_noise = gr.Button("Add noise")
+        f_att = gr.File(label="Attacked file")
+        att_status = gr.Markdown()
+        btn3 = gr.Button("Reveal attacked file")
+        a_jpeg.click(lambda p: attack(p, "jpeg"), f2, [f_att, att_status])
+        a_resize.click(lambda p: attack(p, "resize"), f2, [f_att, att_status])
+        a_noise.click(lambda p: attack(p, "noise"), f2, [f_att, att_status])
+        btn3.click(reveal, f_att, out_msg)
 
 if __name__ == "__main__":
     demo.launch()
