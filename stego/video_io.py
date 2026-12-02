@@ -36,7 +36,7 @@ def extract_frames(video_path, frames_dir):
     """Save every frame of the video as a lossless PNG. Returns the frame count."""
     frames_dir = Path(frames_dir)
     frames_dir.mkdir(parents=True, exist_ok=True)
-    _run(["ffmpeg", "-y", "-i", str(video_path), "-pix_fmt", "rgb24",
+    _run(["ffmpeg", "-y", "-i", str(video_path), "-fps_mode", "passthrough", "-pix_fmt", "rgb24",
           str(frames_dir / "frame_%06d.png")])
     return len(list(frames_dir.glob("frame_*.png")))
 

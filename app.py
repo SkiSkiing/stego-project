@@ -52,8 +52,8 @@ def reveal(path):
         work = Path(tempfile.mkdtemp())
         video_io.extract_frames(path, work / "frames")
         return extract.extract_from_frames(work / "frames")
-    except NotImplementedError:
-        raise gr.Error("Extraction is not finished yet.")
+    except ValueError as e:
+        raise gr.Error(str(e))
 
 
 with gr.Blocks(title="Video and Image Steganography") as demo:

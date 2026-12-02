@@ -20,10 +20,17 @@ def capacity_bytes(num_frames, width, height):
 
 
 def unmake_payload_bits(bits):
-    payload = np.packbits(bits)
+    payload = np.packbits(bits).tobytes()
+    if len(payload) < HEADER_BYTES:
+        raise ValueError("No hidden message found in this file.")
     length = int.from_bytes(payload[:HEADER_BYTES], "big")
     data = payload[HEADER_BYTES: HEADER_BYTES + length]
-    return str(data, 'utf-8')
+    if len(data) < length:
+        raise ValueError("No hidden message found in this file.")
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise ValueError("No hidden message found in this file.")
 
 
 def _extract_from_image(image):
@@ -37,7 +44,6 @@ def extract_from_image(image_path):
     """Return the hidden message (str) from a PNG image."""
     img = Image.open(image_path)
     bits = _extract_from_image(img)
-    print(bits)
     if len(bits) <= 0:
         raise ValueError("No message found in image")
     return unmake_payload_bits(bits)
@@ -49,11 +55,17 @@ def extract_from_frames(frames_dir):
     frames = sorted(frames_dir.glob("frame_*.png"))
     if not frames:
         raise ValueError("No frames found in " + str(frames_dir))
-    w,h = Image.open(frames[0]).size
-    bits = []
-    encoded = []
-
+    chunks = []
+    total = 0
+    need = None
     for f in frames:
-        bits = np.concatenate(bits, _extract_from_image )
-
-    return unmake_payload_bits(bits)
+        bits = _extract_from_image(Image.open(f))
+        chunks.append(bits)
+        total += len(bits)
+        if need is None and total >= HEADER_BYTES * 8:
+            head_bits = np.concatenate(chunks)[: HEADER_BYTES * 8]
+            length = int.from_bytes(np.packbits(head_bits).tobytes(), "big")
+            need = HEADER_BYTES * 8 + length * 8
+        if need is not None and total >= need:
+            break
+    return unmake_payload_bits(np.concatenate(chunks))
