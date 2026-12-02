@@ -60,6 +60,15 @@ def reveal(path):
     return msg
 
 
+def _toggle(label):
+    """Flip a setting button between OFF (grey) and ON (highlighted)."""
+    def flip(is_on):
+        is_on = not is_on
+        return is_on, gr.update(value=f"{label}: {'ON' if is_on else 'OFF'}",
+                                variant="primary" if is_on else "secondary")
+    return flip
+
+
 def attack(path, name):
     if not path:
         raise gr.Error("Upload a file with a hidden message first.")
@@ -77,10 +86,14 @@ with gr.Blocks(title="Video and Image Steganography") as demo:
         cap = gr.Markdown("Upload a file to see how much text it can hold.")
         msg = gr.Textbox(label="Secret message", lines=3)
         btn = gr.Button("Hide message")
-        # Settings: placeholders for now, not wired up yet
+        # Settings: toggles show ON/OFF, but they don't change anything yet
         with gr.Row():
-            gr.Button("Show quality", variant="secondary")
-            gr.Button("Make message clear", variant="secondary")
+            quality_on = gr.State(False)
+            clear_on = gr.State(False)
+            btn_quality = gr.Button("Show quality: OFF", variant="secondary")
+            btn_clear = gr.Button("Make message clear: OFF", variant="secondary")
+        btn_quality.click(_toggle("Show quality"), quality_on, [quality_on, btn_quality])
+        btn_clear.click(_toggle("Make message clear"), clear_on, [clear_on, btn_clear])
         f_out = gr.File(label="Result")
         status = gr.Markdown()
         f_in.change(capacity_info, f_in, cap)
